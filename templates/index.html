@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube 视频下载器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5; color: #1a1a1a;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: #fff; border-bottom: 1px solid #e0e0e0;
+    padding: 16px 24px; margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .header h1 { font-size: 22px; color: #c62828; }
+  .header .subtitle { font-size: 13px; color: #888; margin-top: 2px; }
+  .header { display: flex; justify-content: space-between; align-items: center; }
+  .quit-btn {
+    padding: 8px 18px; font-size: 13px;
+    background: transparent; color: #888; border: 1px solid #ccc;
+    border-radius: 6px; cursor: pointer; white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .quit-btn:hover { color: #c62828; border-color: #c62828; }
+
+  .container {
+    max-width: 900px; margin: 0 auto; padding: 0 20px 40px;
+  }
+
+  /* ── Input row ── */
+  .input-card {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 10px;
+    padding: 20px; margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .input-row {
+    display: flex; gap: 10px; margin-bottom: 10px;
+  }
+  .input-row input {
+    flex: 1; padding: 11px 14px; font-size: 14px;
+    border: 1px solid #d0d0d0; border-radius: 8px;
+    background: #fafafa; color: #1a1a1a; outline: none;
+  }
+  .input-row input:focus { border-color: #c62828; background: #fff; }
+  .input-row button {
+    padding: 11px 24px; font-size: 14px; font-weight: 600;
+    background: #c62828; color: #fff; border: none;
+    border-radius: 8px; cursor: pointer; white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .input-row button:hover { background: #b71c1c; }
+  .input-row button:disabled { background: #bbb; cursor: not-allowed; }
+
+  .proxy-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 13px; color: #666;
+  }
+  .proxy-row .vpn-hint {
+    color: #999; font-size: 12px;
+  }
+  .proxy-row input {
+    padding: 7px 10px; font-size: 13px;
+    border: 1px solid #d0d0d0; border-radius: 6px;
+    background: #fafafa; color: #333; outline: none;
+  }
+  .proxy-row input:focus { border-color: #c62828; background: #fff; }
+  .proxy-row .sep { margin-left: 12px; }
+  .auth-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 10px; font-size: 13px; color: #666;
+  }
+  .auth-row select {
+    padding: 7px 10px; font-size: 13px;
+    border: 1px solid #d0d0d0; border-radius: 6px;
+    background: #fafafa; color: #333; outline: none;
+  }
+  .auth-row select:focus { border-color: #c62828; background: #fff; }
+  #proxy { width: 190px; }
+  #savePath { width: min(520px, 100%); }
+  #folderBtn, #cookieFileBtn {
+    padding: 7px 12px; font-size: 12px;
+    background: #fff; color: #555;
+    border: 1px solid #d0d0d0; border-radius: 6px; cursor: pointer;
+  }
+  #folderBtn:hover, #cookieFileBtn:hover { background: #f5f5f5; border-color: #bbb; }
+  #folderName {
+    color: #2e7d32; font-size: 12px; font-weight: 500;
+    flex-basis: 100%; word-break: break-all; margin-left: 72px;
+  }
+  #cookieFileName {
+    color: #2e7d32; font-size: 12px; font-weight: 500;
+    word-break: break-all;
+  }
+  #reopenProgressBtn {
+    display: none; margin-top: 12px; padding: 7px 14px;
+    font-size: 13px; font-weight: 600; color: #c62828;
+    background: #fff; border: 1px solid #ef9a9a; border-radius: 6px;
+    cursor: pointer;
+  }
+  #reopenProgressBtn:hover { background: #ffebee; border-color: #c62828; }
+
+  /* ── Error ── */
+  .error { color: #c62828; padding: 8px 0; font-size: 14px; margin-top: 4px; }
+
+  /* ── Info card ── */
+  .info-card {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .info-card h2 { font-size: 17px; margin-bottom: 6px; color: #1a1a1a; }
+  .info-card .meta { color: #888; font-size: 13px; }
+
+  /* ── Format table ── */
+  .format-table { width: 100%; border-collapse: collapse; }
+  .format-table th, .format-table td {
+    padding: 10px 12px; text-align: left;
+    border-bottom: 1px solid #eee; font-size: 14px;
+  }
+  .format-table th { color: #888; font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .format-table tr:hover { background: #fafafa; }
+  .format-table .dl-btn {
+    padding: 6px 18px; font-size: 13px;
+    background: #c62828; color: #fff;
+    border: none; border-radius: 6px; cursor: pointer;
+  }
+  .format-table .dl-btn:hover { background: #b71c1c; }
+  .format-table .dl-btn:disabled { background: #bbb; cursor: not-allowed; }
+  .format-table .dl-btn.active { background: #b71c1c; }
+
+  .audio-badge {
+    display: inline-block; font-size: 11px; padding: 2px 7px;
+    border-radius: 4px; background: #e8f5e9; color: #2e7d32;
+    margin-left: 4px;
+  }
+  .no-audio-badge {
+    display: inline-block; font-size: 11px; padding: 2px 7px;
+    border-radius: 4px; background: #fbe9e7; color: #d84315;
+    margin-left: 4px;
+  }
+
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid #e0e0e0; border-top-color: #c62828;
+    border-radius: 50%; animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-row { text-align: center; padding: 40px; color: #888; }
+
+  /* ── Progress banner (sticky at top) ── */
+  .progress-banner {
+    position: sticky; top: 0; z-index: 100;
+    background: #fff; border-bottom: 2px solid #c62828;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+    padding: 16px 24px; display: none;
+  }
+  .progress-banner.show { display: block; }
+
+  .progress-banner .phase-label {
+    font-size: 15px; font-weight: 600; color: #c62828;
+    margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .progress-banner .phase-label.complete { color: #2e7d32; }
+  .progress-banner .phase-label.error { color: #c62828; }
+  .phase-dot {
+    display: inline-block; width: 10px; height: 10px;
+    border-radius: 50%; background: #c62828;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .progress-bars { margin-bottom: 6px; }
+
+  .bar-row {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .bar-row .bar-label {
+    width: 40px; text-align: right; color: #888; flex-shrink: 0;
+  }
+  .bar-row .bar-label.done { color: #2e7d32; }
+  .bar-outer {
+    flex: 1; height: 8px; background: #e8e8e8;
+    border-radius: 4px; overflow: hidden;
+  }
+  .bar-inner {
+    height: 100%; background: linear-gradient(90deg, #c62828, #ef5350);
+    border-radius: 4px; width: 0%; transition: width 0.3s ease;
+  }
+  .bar-inner.done { background: #4caf50; }
+  .bar-inner.error { background: #c62828; }
+  .bar-row .bar-pct { width: 38px; color: #888; flex-shrink: 0; }
+
+  .progress-stats {
+    display: flex; gap: 20px; font-size: 12px; color: #888;
+  }
+
+  .progress-actions {
+    display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;
+  }
+  .progress-actions button {
+    padding: 6px 14px; font-size: 12px; font-weight: 600;
+    background: #fff; color: #555;
+    border: 1px solid #d0d0d0; border-radius: 6px; cursor: pointer;
+  }
+  .progress-actions button:hover { background: #f5f5f5; border-color: #aaa; }
+  .progress-actions button:disabled { background: #f2f2f2; color: #aaa; cursor: not-allowed; }
+  .progress-actions .danger { color: #c62828; border-color: #ef9a9a; }
+  .progress-actions .danger:hover { background: #ffebee; border-color: #c62828; }
+
+  .progress-banner .close-btn {
+    position: absolute; top: 12px; right: 16px;
+    background: none; border: 1px solid #d0d0d0; color: #888;
+    border-radius: 4px; padding: 4px 12px; cursor: pointer;
+    font-size: 12px;
+  }
+  .progress-banner .close-btn:hover { color: #333; border-color: #999; }
+
+  .merge-spin {
+    display: none; align-items: center; gap: 6px;
+    font-size: 12px; color: #888; margin-top: 4px;
+  }
+  .merge-spin.show { display: flex; }
+</style>
+</head>
+<body>
+
+<!-- Sticky progress banner -->
+<div id="progressBanner" class="progress-banner">
+  <div class="phase-label" id="phaseLabel">
+    <span id="phaseDot" class="phase-dot"></span>
+    <span id="phaseText">准备中...</span>
+  </div>
+  <div class="progress-bars">
+    <div class="bar-row" id="videoBarRow">
+      <span class="bar-label" id="videoBarLabel">视频</span>
+      <div class="bar-outer">
+        <div id="videoBar" class="bar-inner" style="width:0%"></div>
+      </div>
+      <span class="bar-pct" id="videoBarPct">0%</span>
+    </div>
+    <div class="bar-row" id="audioBarRow">
+      <span class="bar-label" id="audioBarLabel">音频</span>
+      <div class="bar-outer">
+        <div id="audioBar" class="bar-inner" style="width:0%"></div>
+      </div>
+      <span class="bar-pct" id="audioBarPct">0%</span>
+    </div>
+  </div>
+  <div class="merge-spin" id="mergeSpin">
+    <span class="spinner" style="width:14px;height:14px;"></span>
+    正在合并音视频...
+  </div>
+  <div class="progress-stats">
+    <span id="progressSpeed"></span>
+    <span id="progressEta"></span>
+  </div>
+  <div class="progress-actions" id="progressActions">
+    <button id="pauseBtn" onclick="controlDownload('pause')">暂停</button>
+    <button id="resumeBtn" onclick="controlDownload('resume')">继续</button>
+    <button id="cancelBtn" class="danger" onclick="controlDownload('cancel')">取消</button>
+  </div>
+  <button class="close-btn" onclick="hideProgress()">关闭</button>
+</div>
+
+<div class="header">
+  <div>
+    <h1>YouTube 视频下载器</h1>
+    <p class="subtitle">粘贴 YouTube 链接，选择清晰度，下载含音频的视频</p>
+  </div>
+  <button class="quit-btn" onclick="quitApp()" title="关闭浏览器页面即可退出程序">退出程序</button>
+</div>
+
+<div class="container">
+
+  <div class="input-card">
+    <div class="input-row">
+      <input type="text" id="url" placeholder="https://www.youtube.com/watch?v=...">
+      <button id="fetchBtn" onclick="fetchFormats()">获取格式</button>
+    </div>
+
+    <div class="proxy-row">
+      <span class="vpn-hint">中国大陆地区用户需配合 VPN 使用</span>
+      <span class="sep">代理 (可选):</span>
+      <input type="text" id="proxy" placeholder="http://127.0.0.1:7890">
+      <span class="sep">保存到:</span>
+      <input type="text" id="savePath" placeholder="请选择或填写视频保存文件夹路径" oninput="updateSavePathDisplay()">
+      <button id="folderBtn" onclick="selectFolder()">选择文件夹</button>
+      <span id="folderName" style="display:none;"></span>
+    </div>
+    <div class="auth-row">
+      <span>登录验证 (可选):</span>
+      <select id="cookieMode" onchange="updateCookieMode()">
+        <option value="">不使用</option>
+        <option value="chrome">Chrome</option>
+        <option value="edge">Edge</option>
+        <option value="firefox">Firefox</option>
+        <option value="brave">Brave</option>
+        <option value="file">cookies.txt</option>
+      </select>
+      <button id="cookieFileBtn" type="button" style="display:none;" onclick="selectCookiesFile()">选择 cookies.txt</button>
+      <span id="cookieFileName" style="display:none;"></span>
+    </div>
+  </div>
+
+  <button id="reopenProgressBtn" onclick="reopenProgress()">显示进度</button>
+  <div id="error" class="error"></div>
+
+  <div id="result"></div>
+</div>
+
+<script>
+let currentData = null;
+let directoryHandle = null;
+let currentEvtSource = null;
+let currentTaskId = null;
+let activeDownloadButton = null;
+let pendingDownload = null;
+let currentProgressContext = null;
+let selectedCookieFile = '';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...children) => {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (k.startsWith('on')) e[k] = v;
+    else if (k === 'className') e.className = v;
+    else e.setAttribute(k, v);
+  });
+  children.forEach(c => e.append(typeof c === 'string' ? document.createTextNode(c) : c));
+  return e;
+};
+
+// Filename sanitization: whitelist approach — only keep characters known safe
+// for both Windows filesystem and the File System Access API.
+const WIN_RESERVED = new Set([
+  'CON','PRN','AUX','NUL',
+  'COM1','COM2','COM3','COM4','COM5','COM6','COM7','COM8','COM9',
+  'LPT1','LPT2','LPT3','LPT4','LPT5','LPT6','LPT7','LPT8','LPT9'
+]);
+function sanitizeFilename(name) {
+  var result = '';
+  for (var i = 0; i < name.length; i++) {
+    var ch = name[i];
+    var cp = name.charCodeAt(i);
+    // Handle surrogate pairs (emoji, rare CJK, etc.) — skip the low surrogate
+    if (cp >= 0xD800 && cp <= 0xDBFF) { i++; continue; }
+    if (cp >= 0xDC00 && cp <= 0xDFFF) continue;
+    // ASCII letters, digits
+    if ((cp >= 0x41 && cp <= 0x5A) || (cp >= 0x61 && cp <= 0x7A) || (cp >= 0x30 && cp <= 0x39)) {
+      result += ch;
+    }
+    // Safe ASCII punctuation
+    else if (ch === ' ' || ch === '-' || ch === '_' || ch === '.' || ch === '(' || ch === ')' || ch === '[' || ch === ']') {
+      result += ch;
+    }
+    // CJK Unified Ideographs + Extensions
+    else if ((cp >= 0x4E00 && cp <= 0x9FFF) || (cp >= 0x3400 && cp <= 0x4DBF) || (cp >= 0xF900 && cp <= 0xFAFF)) {
+      result += ch;
+    }
+    // Hiragana, Katakana
+    else if ((cp >= 0x3040 && cp <= 0x309F) || (cp >= 0x30A0 && cp <= 0x30FF)) {
+      result += ch;
+    }
+    // Hangul
+    else if (cp >= 0xAC00 && cp <= 0xD7AF) {
+      result += ch;
+    }
+    // Full-width parentheses
+    else if (ch === '（' || ch === '）') {
+      result += ch;
+    }
+    // Whitespace → normalize to space
+    else if (cp === 0x20 || (cp >= 0x09 && cp <= 0x0D) || cp === 0xA0 || cp === 0x3000) {
+      result += ' ';
+    }
+    // Everything else (emoji, symbols, control chars, zero-width, etc.): dropped
+  }
+  // Strip leading/trailing dots and spaces
+  result = result.replace(/^[.\s]+|[.\s]+$/g, '');
+  // Collapse multiple spaces
+  result = result.replace(/\s+/g, ' ');
+  // Truncate
+  if (result.length > 100) result = result.slice(0, 100);
+  // Final strip
+  result = result.replace(/^[.\s]+|[.\s]+$/g, '');
+  // Reserved names
+  if (WIN_RESERVED.has(result.toUpperCase())) result = '_' + result;
+  // Empty or dot-only fallback
+  if (!result || /^\.+$/.test(result)) result = 'video_' + Date.now();
+  return result;
+}
+
+function getProxy() { return $('proxy').value.trim(); }
+
+function appendCookieOptions(body) {
+  const mode = $('cookieMode').value;
+  if (!mode) return true;
+  if (mode === 'file') {
+    if (!selectedCookieFile) {
+      showNotice('请选择 cookies.txt 文件后重试。');
+      return false;
+    }
+    body.cookie_file = selectedCookieFile;
+    return true;
+  }
+  body.cookie_browser = mode;
+  return true;
+}
+
+function updateCookieMode() {
+  const usesFile = $('cookieMode').value === 'file';
+  $('cookieFileBtn').style.display = usesFile ? 'inline-block' : 'none';
+  $('cookieFileName').style.display = usesFile && selectedCookieFile ? 'inline' : 'none';
+}
+
+async function selectCookiesFile() {
+  $('cookieFileBtn').disabled = true;
+  $('cookieFileBtn').textContent = '选择中...';
+  try {
+    const res = await fetch('/cookies/select', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '选择 Cookies 文件失败');
+    if (data.cancelled) return;
+    selectedCookieFile = data.path;
+    $('cookieFileName').textContent = data.path;
+    $('cookieFileName').style.display = 'inline';
+    $('error').textContent = '';
+  } catch (e) {
+    showNotice(e.message);
+  } finally {
+    $('cookieFileBtn').disabled = false;
+    $('cookieFileBtn').textContent = selectedCookieFile ? '重新选择' : '选择 cookies.txt';
+  }
+}
+
+function updateSavePathDisplay() {
+  const path = ($('savePath').value || '').trim();
+  if (path) {
+    $('folderName').textContent = '接收文件夹: ' + path;
+    $('folderName').style.display = 'inline';
+  } else {
+    $('folderName').textContent = '';
+    $('folderName').style.display = 'none';
+  }
+}
+
+function showNotice(msg) {
+  $('error').textContent = msg;
+}
+
+function setReopenProgressVisible(visible) {
+  $('reopenProgressBtn').style.display = visible ? 'inline-block' : 'none';
+}
+
+function makeSaveFilename(serverFilename) {
+  var base = currentData && currentData.title ? sanitizeFilename(currentData.title) : '';
+  if (!base && serverFilename) base = sanitizeFilename(serverFilename.replace(/\.mp4$/i, ''));
+  if (!base) base = 'youtube_' + Date.now();
+  if (!base.toLowerCase().endsWith('.mp4')) base += '.mp4';
+  return base;
+}
+
+async function selectFolder() {
+  $('folderBtn').disabled = true;
+  $('folderBtn').textContent = '选择中...';
+  try {
+    const res = await fetch('/folder/select', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '选择文件夹失败');
+    if (data.cancelled) return;
+
+    directoryHandle = null;
+    $('savePath').value = data.path;
+    updateSavePathDisplay();
+    $('folderBtn').textContent = '重新选择';
+    $('error').textContent = '';
+
+    if (pendingDownload) {
+      const next = pendingDownload;
+      pendingDownload = null;
+      setTimeout(function () {
+        startDownload(next.format, next.btnEl);
+      }, 50);
+    }
+  } catch (e) {
+    showNotice(e.message + '，也可以手动填写完整文件夹路径。');
+  } finally {
+    $('folderBtn').disabled = false;
+    if ($('folderBtn').textContent === '选择中...') $('folderBtn').textContent = '选择文件夹';
+  }
+}
+
+async function fetchFormats() {
+  const url = $('url').value.trim();
+  if (!url) { showError('请输入 YouTube 链接'); return; }
+
+  $('fetchBtn').disabled = true;
+  $('fetchBtn').textContent = '解析中...';
+  $('error').textContent = '';
+  $('result').innerHTML = '<div class="loading-row"><span class="spinner"></span> 正在获取视频信息...</div>';
+  hideProgress();
+
+  try {
+    const body = { url };
+    const proxy = getProxy();
+    if (proxy) body.proxy = proxy;
+    if (!appendCookieOptions(body)) return;
+
+    const res = await fetch('/formats', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error || '请求失败'); return; }
+
+    currentData = data;
+    renderResult(data);
+  } catch (e) {
+    showError('网络错误: ' + e.message);
+  } finally {
+    $('fetchBtn').disabled = false;
+    $('fetchBtn').textContent = '获取格式';
+  }
+}
+
+function showError(msg) {
+  $('error').textContent = msg;
+  $('result').innerHTML = '';
+}
+
+function formatDuration(secs) {
+  if (!secs) return '';
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function renderResult(data) {
+  const uniqueMap = new Map();
+  data.formats.forEach(f => {
+    const key = `${f.resolution}|${f.fps}|${f.codec}|${f.has_audio}`;
+    if (!uniqueMap.has(key) || parseFloat(f.size) > parseFloat(uniqueMap.get(key).size)) {
+      uniqueMap.set(key, f);
+    }
+  });
+  const unique = [...uniqueMap.values()]
+    .sort((a, b) => parseInt(b.resolution) - parseInt(a.resolution));
+
+  const wrapper = document.createElement('div');
+
+  wrapper.appendChild(el('div', { className: 'info-card' },
+    el('h2', {}, data.title),
+    el('div', { className: 'meta' }, `时长: ${formatDuration(data.duration)}`)
+  ));
+
+  const table = el('table', { className: 'format-table' });
+  table.appendChild(el('thead', {},
+    el('tr', {},
+      el('th', {}, '清晰度'),
+      el('th', {}, '编码'),
+      el('th', {}, '大小'),
+      el('th', {}, '音频'),
+      el('th', {}, ''),
+    )
+  ));
+
+  const tbody = el('tbody');
+  unique.forEach(f => {
+    const audioLabel = f.has_audio
+      ? el('span', { className: 'audio-badge' }, '有音频')
+      : el('span', { className: 'no-audio-badge' }, '需合并');
+
+    const btn = el('button', {
+      className: 'dl-btn',
+      onclick: (e) => startDownload(f, e.target)
+    }, '下载');
+
+    const fpsText = f.fps && f.fps !== 'None' ? ` ${f.fps}fps` : '';
+
+    tbody.appendChild(el('tr', {},
+      el('td', {}, f.resolution + fpsText),
+      el('td', {}, f.codec + ' (' + f.ext + ')'),
+      el('td', {}, f.size),
+      el('td', {}, audioLabel),
+      el('td', {}, btn),
+    ));
+  });
+
+  table.appendChild(tbody);
+  wrapper.appendChild(table);
+
+  $('result').innerHTML = '';
+  $('result').appendChild(wrapper);
+}
+
+async function startDownload(format, btnEl) {
+  const url = $('url').value.trim();
+  const proxy = getProxy();
+  const savePath = ($('savePath').value || '').trim();
+
+  if (!savePath) {
+    pendingDownload = { format, btnEl };
+    showNotice('请先选择视频保存文件夹。选择完成后会自动开始下载。');
+    selectFolder();
+    return;
+  }
+
+  btnEl.textContent = '启动中...';
+  btnEl.disabled = true;
+  btnEl.classList.add('active');
+  activeDownloadButton = btnEl;
+
+  try {
+    // Step 1: obtain file handle FIRST — before any async network call —
+    // while user activation from the button click is guaranteed fresh.
+    // (Chrome transient activation expires after ~5 seconds.)
+    let fileHandle = null;
+    let saveFilename = makeSaveFilename();
+
+    if (directoryHandle && !savePath) {
+      try {
+        fileHandle = await directoryHandle.getFileHandle(saveFilename, { create: true });
+      } catch (e) {
+        // Activation expired or other permission issue; will fall back to
+        // browser download. fileHandle stays null.
+      }
+    }
+
+    // Step 2: start the download on the server
+    const body = {
+      url,
+      format_id: format.id,
+      has_audio: format.has_audio,
+      title: currentData && currentData.title ? currentData.title : '',
+    };
+    if (proxy) body.proxy = proxy;
+    if (savePath) body.save_path = savePath;
+    if (!appendCookieOptions(body)) {
+      resetOneButton(btnEl);
+      return;
+    }
+
+    const res = await fetch('/download/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showError(data.error || '启动下载失败');
+      resetOneButton(btnEl);
+      return;
+    }
+
+    btnEl.textContent = '下载中...';
+    currentProgressContext = {
+      taskId: data.task_id,
+      filename: data.filename,
+      fileHandle,
+      saveFilename,
+      saveMode: data.save_mode,
+      savedPath: data.saved_path,
+      hadMerging: false,
+    };
+    showProgress(data.task_id, data.filename, fileHandle, saveFilename, data.save_mode, data.saved_path);
+
+  } catch (e) {
+    showError('网络错误: ' + e.message);
+    resetOneButton(btnEl);
+  }
+}
+
+function resetOneButton(btnEl) {
+  btnEl.textContent = '下载';
+  btnEl.disabled = false;
+  btnEl.classList.remove('active');
+}
+
+function updateControlButtons(status) {
+  const pauseBtn = $('pauseBtn');
+  const resumeBtn = $('resumeBtn');
+  const cancelBtn = $('cancelBtn');
+  if (!pauseBtn || !resumeBtn || !cancelBtn) return;
+
+  const active = status === 'starting' || status === 'downloading';
+  const pausing = status === 'pausing';
+  const paused = status === 'paused';
+  const done = status === 'complete' || status === 'error' || status === 'cancelled';
+
+  pauseBtn.disabled = !active;
+  resumeBtn.disabled = !paused;
+  cancelBtn.disabled = done || pausing;
+}
+
+async function controlDownload(action) {
+  if (!currentTaskId) return;
+
+  const endpoints = {
+    pause: '/download/pause/',
+    resume: '/download/resume/',
+    cancel: '/download/cancel/',
+  };
+  const endpoint = endpoints[action];
+  if (!endpoint) return;
+
+  if (action === 'cancel') {
+    updateControlButtons('cancelled');
+    $('phaseText').textContent = '正在取消并清理缓存...';
+    if (activeDownloadButton) activeDownloadButton.textContent = '取消中...';
+  } else if (action === 'pause') {
+    updateControlButtons('pausing');
+    $('phaseText').textContent = '正在暂停...';
+    if (activeDownloadButton) activeDownloadButton.textContent = '暂停中...';
+  } else if (action === 'resume') {
+    updateControlButtons('starting');
+    $('phaseText').textContent = '正在继续...';
+    if (activeDownloadButton) activeDownloadButton.textContent = '下载中...';
+  }
+
+  try {
+    const res = await fetch(endpoint + currentTaskId, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '操作失败');
+    updateControlButtons(data.status);
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+function showProgress(taskId, filename, fileHandle, saveFilename, saveMode, savedPath) {
+  // Close any existing EventSource
+  if (currentEvtSource) {
+    currentEvtSource.close();
+    currentEvtSource = null;
+  }
+  currentTaskId = taskId;
+  currentProgressContext = {
+    taskId,
+    filename,
+    fileHandle,
+    saveFilename,
+    saveMode,
+    savedPath,
+    hadMerging: currentProgressContext && currentProgressContext.taskId === taskId
+      ? currentProgressContext.hadMerging
+      : false,
+  };
+
+  $('progressBanner').classList.add('show');
+  setReopenProgressVisible(false);
+  $('error').textContent = '';
+
+  // Reset phase display
+  $('phaseText').textContent = '准备中...';
+  $('phaseLabel').className = 'phase-label';
+  $('phaseDot').style.display = 'inline-block';
+  $('videoBar').style.width = '0%';
+  $('videoBar').className = 'bar-inner';
+  $('videoBarPct').textContent = '0%';
+  $('videoBarLabel').className = 'bar-label';
+  $('audioBar').style.width = '0%';
+  $('audioBar').className = 'bar-inner';
+  $('audioBarPct').textContent = '0%';
+  $('audioBarLabel').className = 'bar-label';
+  $('mergeSpin').classList.remove('show');
+  $('progressSpeed').textContent = '';
+  $('progressEta').textContent = '';
+  updateControlButtons('starting');
+
+  const evtSource = new EventSource('/progress/' + taskId);
+  currentEvtSource = evtSource;
+
+  evtSource.onmessage = async (event) => {
+    const d = JSON.parse(event.data);
+    updateControlButtons(d.status);
+
+    // Update video bar
+    const vpct = Math.round(d.video_percent || 0);
+    $('videoBar').style.width = vpct + '%';
+    $('videoBarPct').textContent = vpct + '%';
+    if (vpct >= 100) {
+      $('videoBar').classList.add('done');
+      $('videoBarLabel').classList.add('done');
+    }
+
+    // Update audio bar
+    const apct = Math.round(d.audio_percent || 0);
+    $('audioBar').style.width = apct + '%';
+    $('audioBarPct').textContent = apct + '%';
+    if (apct >= 100) {
+      $('audioBar').classList.add('done');
+      $('audioBarLabel').classList.add('done');
+    }
+
+    // Phase text and indicator
+    const phaseLabels = {
+      'starting': '准备中...',
+      'video': '正在下载视频流',
+      'audio': '正在下载音频流',
+      'downloading': '正在下载',
+      'merging': '正在合并音视频',
+      'paused': '已暂停',
+      'complete': '下载完成!',
+      'error': '下载失败',
+      'cancelled': '已取消',
+    };
+    const phaseText = phaseLabels[d.phase] || d.phase || '处理中...';
+    $('phaseText').textContent = phaseText;
+
+    // Show/hide merge spinner
+    if (d.phase === 'merging') {
+      if (currentProgressContext) currentProgressContext.hadMerging = true;
+      $('mergeSpin').classList.add('show');
+      $('phaseDot').style.display = 'none';
+    } else {
+      $('mergeSpin').classList.remove('show');
+      $('phaseDot').style.display = (d.phase === 'complete' || d.phase === 'error' || d.phase === 'paused' || d.phase === 'cancelled') ? 'none' : 'inline-block';
+    }
+
+    if (d.speed) $('progressSpeed').textContent = '速度: ' + d.speed;
+    if (d.eta) $('progressEta').textContent = '剩余: ' + d.eta;
+
+    if (d.phase === 'complete' || d.status === 'complete') {
+      const completedMerge = Boolean(d.had_merging || (currentProgressContext && currentProgressContext.hadMerging));
+      $('progressSpeed').textContent = '';
+      $('progressEta').textContent = '';
+      $('phaseDot').style.display = 'none';
+      $('phaseLabel').classList.add('complete');
+      updateControlButtons('complete');
+      evtSource.close();
+      currentEvtSource = null;
+      currentTaskId = null;
+      setReopenProgressVisible(false);
+
+      $('phaseText').textContent = completedMerge ? '合并完成' : '下载完成';
+      if (saveMode === 'server_path') {
+        setTimeout(function () {
+          showServerSaved(savedPath);
+          currentProgressContext = null;
+        }, 900);
+      } else {
+        // Defer save via setTimeout to break out of the SSE callback context,
+        // preventing browser from cancelling the fetch when EventSource closes.
+        var _taskId = taskId;
+        var _fileHandle = fileHandle;
+        var _saveFilename = saveFilename || makeSaveFilename(filename);
+        setTimeout(function () {
+          saveFile(_taskId, _fileHandle, _saveFilename);
+          currentProgressContext = null;
+        }, 900);
+      }
+
+      setTimeout(resetDlButtons, 3000);
+    }
+
+    if (d.phase === 'cancelled' || d.status === 'cancelled') {
+      $('phaseDot').style.display = 'none';
+      $('phaseLabel').classList.add('error');
+      $('videoBar').classList.add('error');
+      if (d.error) $('phaseText').textContent = d.error;
+      updateControlButtons('cancelled');
+      evtSource.close();
+      currentEvtSource = null;
+      currentTaskId = null;
+      currentProgressContext = null;
+      setReopenProgressVisible(false);
+      setTimeout(resetDlButtons, 1000);
+    }
+
+    if (d.phase === 'error' || d.status === 'error') {
+      $('phaseDot').style.display = 'none';
+      $('phaseLabel').classList.add('error');
+      $('videoBar').classList.add('error');
+      if (d.error) $('phaseText').textContent = d.error;
+      updateControlButtons('error');
+      evtSource.close();
+      currentEvtSource = null;
+      currentTaskId = null;
+      currentProgressContext = null;
+      setReopenProgressVisible(false);
+      setTimeout(resetDlButtons, 3000);
+    }
+  };
+
+  evtSource.onerror = () => {
+    evtSource.close();
+    currentEvtSource = null;
+    $('phaseDot').style.display = 'none';
+    if (!$('phaseText').textContent.includes('完成') && !$('phaseText').textContent.includes('失败')) {
+      $('phaseText').textContent = '连接中断，下载可能仍在继续...';
+    }
+  };
+}
+
+function showServerSaved(savedPath) {
+  $('phaseText').textContent = savedPath ? '视频已保存到: ' + savedPath : '视频已保存到指定文件夹';
+}
+
+async function saveFile(taskId, fileHandle, saveFilename) {
+  // Fetch the file from server with retries
+  var blob = null;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      var res = await fetch('/download/file/' + taskId);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      blob = await res.blob();
+      break;
+    } catch (e) {
+      if (attempt === 2) {
+        $('phaseText').textContent = '保存失败: ' + e.message + ' (已触发浏览器下载)';
+        triggerDownload(taskId, saveFilename);
+        return;
+      }
+      await new Promise(function (r) { setTimeout(r, 1000); });
+    }
+  }
+
+  if (fileHandle) {
+    try {
+      $('phaseText').textContent = '正在保存到 ' + directoryHandle.name + '...';
+      var writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      $('phaseText').textContent = '已保存到 ' + directoryHandle.name;
+    } catch (e) {
+      // createWritable or write failed — fall back to browser download
+      $('phaseText').textContent = '写入失败: ' + e.message + ' (已触发浏览器下载)';
+      triggerDownload(taskId, saveFilename);
+    }
+  } else {
+    // No folder picker: trigger browser download directly
+    triggerDownload(taskId, saveFilename);
+  }
+}
+
+function triggerDownload(taskId, filename) {
+  var a = document.createElement('a');
+  a.href = '/download/file/' + taskId;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function reopenProgress() {
+  if (!currentProgressContext || !currentTaskId) return;
+  showProgress(
+    currentProgressContext.taskId,
+    currentProgressContext.filename,
+    currentProgressContext.fileHandle,
+    currentProgressContext.saveFilename,
+    currentProgressContext.saveMode,
+    currentProgressContext.savedPath
+  );
+}
+
+function hideProgress() {
+  $('progressBanner').classList.remove('show');
+  if (currentEvtSource) {
+    currentEvtSource.close();
+    currentEvtSource = null;
+  }
+  setReopenProgressVisible(Boolean(currentTaskId && currentProgressContext));
+}
+
+function resetDlButtons() {
+  document.querySelectorAll('.dl-btn').forEach(b => {
+    b.textContent = '下载';
+    b.disabled = false;
+    b.classList.remove('active');
+  });
+  activeDownloadButton = null;
+}
+
+async function quitApp() {
+  try {
+    await fetch('/api/shutdown', { method: 'POST', keepalive: true });
+  } catch (e) {
+    // ignore errors — page is closing
+  }
+  document.body.innerHTML = '<div style="text-align:center;padding:100px 20px;font-family:sans-serif;color:#888;">程序已退出，可以关闭此页面</div>';
+}
+
+// Auto-shutdown when browser tab/page is closed
+window.addEventListener('beforeunload', function () {
+  navigator.sendBeacon('/api/shutdown');
+});
+</script>
+</body>
+</html>

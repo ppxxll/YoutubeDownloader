@@ -1,0 +1,23 @@
+# Build outputs
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# FFmpeg binaries (downloaded by setup.bat)
+tools/
+
+# IDE / editor
+.vscode/
+.idea/
+.claude/
+
+# Downloads temp
+downloads/
+
+# Logs
+*.log
